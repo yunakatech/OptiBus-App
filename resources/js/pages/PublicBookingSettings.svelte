@@ -242,7 +242,7 @@
 </script>
 
 <AppHead title="Booking Online" />
-<div class:mobile-page={true} class="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+<div class:mobile-page={true} class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
     <div>
         <p
             class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600"
@@ -300,7 +300,7 @@
                     tetap menyetujui sebelum booking resmi dibuat.
                 </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-2 lg:items-start">
                 <div
                     class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/70"
                 >
@@ -427,7 +427,7 @@
                         Kosongkan untuk menyembunyikan tombol WhatsApp.
                     </p>
                 </div>
-                <div>
+                <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-700 dark:bg-slate-800/40 lg:col-span-2">
                     <label
                         for="booking-url"
                         class="mb-2 block text-sm font-black"

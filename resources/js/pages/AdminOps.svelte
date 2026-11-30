@@ -12021,7 +12021,7 @@ return;
                             <p
                                 class="text-xs md:text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground"
                             >
-                                Form User
+                                Pengaturan pengguna
                             </p>
                             <h3 class="mt-1 text-lg font-semibold">
                                 {userForm.id
@@ -12031,8 +12031,7 @@ return;
                             <p
                                 class="hidden max-w-2xl text-sm text-muted-foreground sm:block"
                             >
-                                Atur identitas login dan gunakan password yang
-                                kuat agar akses panel tetap aman.
+                                Atur identitas, role, dan pool yang dapat diakses pengguna.
                             </p>
                         </div>
                         <div
@@ -12041,7 +12040,7 @@ return;
                             <label class="space-y-1.5">
                                 <span
                                     class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                                    >Nama User</span
+                                    >Nama pengguna</span
                                 >
                                 <Input
                                     placeholder="Nama user"
@@ -12064,15 +12063,17 @@ return;
                             <label class="space-y-1.5">
                                 <span
                                     class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                                    >Password</span
+                                    >Kata sandi</span
                                 >
                                 <Input
                                     type="password"
+                                    autocomplete="new-password"
                                     placeholder={userForm.id
                                         ? 'Password baru (opsional)'
                                         : 'Password (minimal 8 karakter)'}
                                     bind:value={userForm.password}
                                 />
+                                {#if userForm.id}<p class="text-xs text-muted-foreground">Kosongkan jika kata sandi tidak ingin diubah.</p>{/if}
                             </label>
                             {#if currentUserIsSuperAdmin}
                                 <div
@@ -12103,7 +12104,7 @@ return;
                                     <span
                                         class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                                     >
-                                        Role Hak Akses
+                                        Role dan hak akses
                                     </span>
                                     <Badge
                                         variant="secondary"
@@ -12162,7 +12163,7 @@ return;
                                     <span
                                         class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                                     >
-                                        Pool Yang Dikelola
+                                        Pool yang dapat diakses
                                     </span>
                                     <Badge
                                         variant="secondary"
@@ -12213,7 +12214,7 @@ return;
                                     <span
                                         class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                                     >
-                                        Default Pool Booking
+                                        Pool awal untuk booking
                                     </span>
                                     <select
                                         class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
@@ -12230,13 +12231,11 @@ return;
                                         {/each}
                                     </select>
                                     <p class="text-xs text-muted-foreground">
-                                        Dipakai otomatis saat user masuk Booking
-                                        Console dari kondisi Semua Pool.
+                                    Digunakan saat pengguna membuka Booking Console dari pilihan Semua Pool.
                                     </p>
                                 </label>
                                 <p class="text-xs text-muted-foreground">
-                                    Jika user bukan Super Admin dan tidak punya
-                                    pool, data route-based tidak akan terlihat.
+                                    Tanpa pool, pengguna selain Super Admin tidak dapat melihat data berdasarkan rute.
                                 </p>
                             </div>
                         </div>
@@ -12250,13 +12249,13 @@ return;
                                     ? 'Menyimpan...'
                                     : 'Membuat...'}
                                 >{userForm.id
-                                    ? 'Update User'
-                                    : 'Tambah User'}</LoadingButton
+                                    ? 'Simpan perubahan'
+                                    : 'Tambah pengguna'}</LoadingButton
                             >
                             <Button
                                 type="button"
                                 variant="outline"
-                                onclick={resetUserForm}>Reset</Button
+                                onclick={() => { resetUserForm(); setFormMode('data'); }}>Batal</Button
                             >
                         </div>
                     </form>
@@ -12270,6 +12269,10 @@ return;
                             <div
                                 class="flex flex-col gap-2 md:flex-row md:items-end"
                             >
+                                <div class="min-w-0 md:mr-auto">
+                                    <h3 class="text-base font-semibold">Pengguna dan akses</h3>
+                                    <p class="mt-1 max-w-2xl text-sm text-muted-foreground">Cari akun yang sudah terdaftar, atau undang anggota untuk masuk dengan Google. Role menentukan tindakan; pool menentukan data yang dapat dilihat.</p>
+                                </div>
                                 <label
                                     class="mobile-field grid min-w-0 gap-1.5 text-sm font-medium"
                                     ><span>Pencarian</span>
@@ -12284,6 +12287,9 @@ return;
                                     onclick={() => void loadUsers()}
                                     >Cari</Button
                                 >
+                                {#if userSearch.trim()}
+                                    <Button type="button" variant="outline" onclick={() => { userSearch = ''; void loadUsers(); }}>Hapus pencarian</Button>
+                                {/if}
                             </div>
                         </div>
                         <div
@@ -12297,11 +12303,12 @@ return;
                                     <p
                                         class="text-xs md:text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground"
                                     >
-                                        Undang User Google
+                                        Undangan Google
                                     </p>
                                     <h3 class="mt-1 text-sm font-semibold">
-                                        Kirim akses tenant via Google login
+                                        Undang anggota baru
                                     </h3>
+                                    <p class="mt-1 text-sm text-muted-foreground">Kirim undangan ke email Google anggota, lalu tentukan role dan pool yang dapat diakses.</p>
                                 </div>
                                 <div class="grid gap-3 sm:grid-cols-2">
                                     <label class="space-y-1.5">
@@ -12336,7 +12343,7 @@ return;
                                         >
                                             <span
                                                 class="text-xs md:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-                                                >Role</span
+                                                >Role · apa yang boleh dilakukan</span
                                             >
                                             <Badge
                                                 variant="secondary"
@@ -12381,7 +12388,7 @@ return;
                                         >
                                             <span
                                                 class="text-xs md:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-                                                >Pool</span
+                                                >Pool · data yang dapat diakses</span
                                             >
                                             <Badge
                                                 variant="secondary"
@@ -12454,11 +12461,12 @@ return;
                                         <p
                                             class="text-xs md:text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground"
                                         >
-                                            Invitation
+                                            Undangan
                                         </p>
                                         <h3 class="mt-1 text-sm font-semibold">
-                                            Pending dan riwayat undangan
+                                            Status dan riwayat undangan
                                         </h3>
+                                        <p class="mt-1 text-xs text-muted-foreground">Pantau undangan yang menunggu, sudah diterima, atau tidak berlaku.</p>
                                     </div>
                                     <Badge
                                         variant="secondary"
@@ -12496,13 +12504,13 @@ return;
                                                 >
                                                     <div class="min-w-0">
                                                         <p
-                                                            class="truncate text-sm font-semibold"
+                                                            class="break-words text-sm font-semibold"
                                                         >
                                                             {invitation.name ||
                                                                 invitation.email}
                                                         </p>
                                                         <p
-                                                            class="truncate text-xs text-muted-foreground"
+                                                            class="break-all text-xs text-muted-foreground"
                                                         >
                                                             {invitation.email}
                                                         </p>
@@ -12549,7 +12557,7 @@ return;
                                                     <span
                                                         class="text-xs md:text-[11px] text-muted-foreground"
                                                     >
-                                                        Expires: {invitation.expires_at ||
+                                                        Berlaku sampai: {invitation.expires_at ||
                                                             '-'}
                                                     </span>
                                                     {#if invitation.status === 'pending'}
@@ -12566,7 +12574,7 @@ return;
                                                                         invitation,
                                                                     )}
                                                             >
-                                                                Resend
+                                                                Kirim ulang
                                                             </Button>
                                                             <Button
                                                                 type="button"
@@ -12578,7 +12586,7 @@ return;
                                                                         invitation,
                                                                     )}
                                                             >
-                                                                Revoke
+                                                                Batalkan undangan
                                                             </Button>
                                                         </div>
                                                     {/if}
@@ -12589,6 +12597,8 @@ return;
                                 </div>
                             </div>
                         </div>
+                        <div class="border-b border-border/70 px-4 py-3"><h3 class="text-sm font-semibold">Daftar pengguna</h3><p class="mt-1 text-xs text-muted-foreground">Kelola role, pool, dan status verifikasi dari menu tindakan pada setiap akun.</p></div>
+                        {#if users.length === 0 && userSearch.trim() && !busy && !error}<p class="px-4 py-6 text-sm text-muted-foreground">Tidak ada pengguna yang cocok. Coba ubah atau hapus pencarian.</p>{/if}
                         <ViewportOnly minWidth={0} maxWidth={767}
                             ><div class="grid gap-2.5 p-2.5 md:hidden">
                                 {#each users as row (row.id)}
@@ -12624,13 +12634,13 @@ return;
                                                         type="button"
                                                         variant="ghost"
                                                         size="icon"
-                                                        class="h-7 w-7 shrink-0 rounded-full border border-border/70"
+                                                        class="h-11 w-11 shrink-0 rounded-full border border-border/70"
                                                     >
                                                         <MoreHorizontal
                                                             class="h-3.5 w-3.5"
                                                         />
                                                         <span class="sr-only"
-                                                            >Aksi user</span
+                                                            >Tindakan untuk {row.name}</span
                                                         >
                                                     </Button>
                                                 </DropdownMenuTrigger>
@@ -12683,7 +12693,7 @@ return;
                                                             <MailX
                                                                 class="mr-2 h-3.5 w-3.5"
                                                             />
-                                                            Unverify
+                                                            Batalkan verifikasi email
                                                         </DropdownMenuItem>
                                                     {:else}
                                                         <DropdownMenuItem
@@ -12696,7 +12706,7 @@ return;
                                                             <CheckCircle2
                                                                 class="mr-2 h-3.5 w-3.5"
                                                             />
-                                                            Verify
+                                                            Verifikasi email
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onclick={() =>
@@ -12708,7 +12718,7 @@ return;
                                                             <Send
                                                                 class="mr-2 h-3.5 w-3.5"
                                                             />
-                                                            Kirim Link
+                                                            Kirim tautan verifikasi
                                                         </DropdownMenuItem>
                                                     {/if}
                                                     <DropdownMenuItem
@@ -12734,8 +12744,8 @@ return;
                                                 class={`rounded-full border px-2 py-0.5 text-xs md:text-[10px] font-semibold ${row.email_verified_at ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}
                                             >
                                                 {row.email_verified_at
-                                                    ? 'Verified'
-                                                    : 'Belum Verified'}
+                                                    ? 'Email terverifikasi'
+                                                    : 'Email belum terverifikasi'}
                                             </span>
                                             <span
                                                 class="rounded-full border border-border/70 bg-muted/30 px-2 py-0.5 text-xs md:text-[10px] font-semibold text-foreground"
@@ -12984,7 +12994,7 @@ return;
                                                         class="h-3.5 w-3.5"
                                                     />
                                                     <span class="sr-only"
-                                                        >Aksi user</span
+                                                        >Tindakan untuk {user.name}</span
                                                     >
                                                 </Button>
                                             </DropdownMenuTrigger>
@@ -13037,7 +13047,7 @@ return;
                                                         <MailX
                                                             class="mr-2 h-3.5 w-3.5"
                                                         />
-                                                        Unverify
+                                                        Batalkan verifikasi email
                                                     </DropdownMenuItem>
                                                 {:else}
                                                     <DropdownMenuItem
@@ -13050,7 +13060,7 @@ return;
                                                         <CheckCircle2
                                                             class="mr-2 h-3.5 w-3.5"
                                                         />
-                                                        Verify
+                                                        Verifikasi email
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         onclick={() =>
@@ -13062,7 +13072,7 @@ return;
                                                         <Send
                                                             class="mr-2 h-3.5 w-3.5"
                                                         />
-                                                        Kirim Link
+                                                        Kirim tautan verifikasi
                                                     </DropdownMenuItem>
                                                 {/if}
                                                 <DropdownMenuItem

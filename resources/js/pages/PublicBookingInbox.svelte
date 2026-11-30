@@ -302,7 +302,29 @@
             <p class="mt-1 text-sm text-muted-foreground">
                 Belum ada request booking publik yang menunggu.
             </p>
-        </div>{:else}<div class="grid gap-4 lg:grid-cols-2">
+        </div>{:else}
+        <div class="hidden overflow-x-auto rounded-xl border border-border bg-card lg:block">
+            <table class="w-full min-w-[60rem] text-left text-sm">
+                <caption class="sr-only">Permintaan booking yang menunggu persetujuan</caption>
+                <thead class="border-b border-border bg-muted/40 text-xs text-muted-foreground">
+                    <tr><th scope="col" class="px-4 py-3">Pelanggan</th><th scope="col" class="px-4 py-3">Perjalanan</th><th scope="col" class="px-4 py-3">Kursi &amp; pembayaran</th><th scope="col" class="px-4 py-3">Batas penahanan</th><th scope="col" class="px-4 py-3">Tindakan</th></tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    {#each requests as item (item.id)}
+                        <tr class="align-top" aria-busy={!!pending[item.id]}>
+                            <td class="px-4 py-3"><p class="font-semibold break-words">{item.contact_name}</p><p class="mt-1 text-xs text-primary break-all">{item.request_code}</p><p class="mt-1 text-xs text-muted-foreground">{item.phone}</p></td>
+                            <td class="px-4 py-3"><p class="font-semibold">{item.route_name} · {item.pool_name}</p><p class="mt-1 text-xs text-muted-foreground">{formatDate(item.tanggal)} · {item.jam} · Unit {item.unit}</p>
+                                <details class="mt-2 text-xs"><summary class="cursor-pointer font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Detail perjalanan</summary><div class="mt-2 space-y-1 break-words text-muted-foreground"><p>Segment: {item.segment_name || '-'}</p><p>Jemput: {item.pickup_time || item.segment_pickup_times.join(', ') || '-'} · {item.pickup_address || '-'}</p><p>Harga: {formatRupiah(item.price)}</p>{#if item.notes}<p>Catatan: {item.notes}</p>{/if}</div></details>
+                            </td>
+                            <td class="px-4 py-3"><p class="break-words">{seatSummary(item)}</p><p class="mt-1 text-xs text-muted-foreground">{item.payment_method || '-'}</p></td>
+                            <td class="px-4 py-3"><span class="font-semibold text-amber-800 dark:text-amber-300">{formatExpiry(item.hold_expires_at)}</span><p class="mt-1 text-xs text-muted-foreground">Menunggu</p></td>
+                            <td class="px-4 py-3"><div class="flex flex-wrap gap-2"><button type="button" onclick={() => openDecision(item, 'approve')} disabled={loading || !!pending[item.id] || dialogPending} class="min-h-10 rounded-md bg-emerald-700 px-3 font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">Setujui</button><button type="button" onclick={() => openDecision(item, 'reject')} disabled={loading || !!pending[item.id] || dialogPending} class="min-h-10 rounded-md border border-red-300 px-3 font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-950">Tolak</button><a use:externalLink href={whatsapp(item.phone, item.request_code)} target="_blank" rel="noreferrer" aria-label={contactLabel(item)} class="inline-flex min-h-10 items-center rounded-md border border-border px-3 font-semibold text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">WhatsApp</a></div></td>
+                        </tr>
+                    {/each}
+                </tbody>
+            </table>
+        </div>
+        <div class="grid gap-4 lg:hidden">
             {#each requests as item (item.id)}<article
                     aria-busy={!!pending[item.id]}
                     class="min-w-0 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-5"
