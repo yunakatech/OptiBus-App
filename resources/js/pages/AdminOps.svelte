@@ -7703,7 +7703,7 @@ return;
                                 title={scheduleForm.id
                                     ? 'Perbarui jadwal keberangkatan'
                                     : 'Tambah jadwal keberangkatan baru'}
-                                description="Ikuti tiga langkah sederhana untuk mengatur waktu, kendaraan, dan layanan perjalanan."
+                                description={scheduleForm.id ? 'Perbarui waktu, kendaraan, dan layanan dalam satu formulir.' : 'Ikuti tiga langkah untuk mengatur waktu, kendaraan, dan layanan perjalanan.'}
                                 toneClass="bg-muted/20"
                                 bodyClass="space-y-4"
                             >
@@ -7711,7 +7711,7 @@ return;
                                     type="hidden"
                                     bind:value={scheduleForm.rute}
                                 />
-                                <div
+                                {#if !scheduleForm.id}<div
                                     class="rounded-xl border border-border/70 bg-background/80 p-2.5 sm:p-3"
                                 >
                                     <div
@@ -7756,8 +7756,8 @@ return;
                                             {/each}
                                         </div>
                                     </div>
-                                </div>
-                                {#if scheduleFormStep === 1}
+                                </div>{/if}
+                                {#if scheduleForm.id || scheduleFormStep === 1}
                                     <div
                                         class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-4"
                                     >
@@ -7840,7 +7840,7 @@ return;
                                                 min="1"
                                                 placeholder="Jumlah slot"
                                                 value={scheduleForm.units}
-                                                oninput={(event) =>
+                                                onchange={(event) =>
                                                     updateScheduleUnitCount(
                                                         Number(
                                                             (
@@ -7881,7 +7881,7 @@ return;
                                             </p>
                                         </label>
                                     </div>
-                                    <div class="flex justify-between gap-2">
+                                    {#if !scheduleForm.id}<div class="flex justify-between gap-2">
                                         <Button
                                             type="button"
                                             variant="outline"
@@ -7895,10 +7895,10 @@ return;
                                         >
                                             Lanjut: Kendaraan
                                         </Button>
-                                    </div>
+                                    </div>{/if}
                                 {/if}
 
-                                {#if scheduleFormStep === 3}
+                                {#if scheduleForm.id || scheduleFormStep === 3}
                                     <div
                                         class="rounded-lg border border-sky-200/70 bg-sky-50/40 p-3 sm:p-4"
                                     >
@@ -8144,7 +8144,7 @@ return;
                                                 menggunakan pencocokan otomatis.
                                             </p>
                                         {/if}
-                                        <div class="mt-4 flex justify-start">
+                                        {#if !scheduleForm.id}<div class="mt-4 flex justify-start">
                                             <Button
                                                 type="button"
                                                 variant="outline"
@@ -8152,11 +8152,11 @@ return;
                                             >
                                                 Kembali ke Kendaraan
                                             </Button>
-                                        </div>
+                                        </div>{/if}
                                     </div>
                                 {/if}
 
-                                {#if scheduleFormStep === 2}
+                                {#if scheduleForm.id || scheduleFormStep === 2}
                                     <div
                                         class="rounded-lg border border-input/70 bg-muted/10 p-3 sm:p-4"
                                     >
@@ -8268,7 +8268,7 @@ return;
                                             berubah.
                                         </span>
                                     </div>
-                                    <div class="flex justify-between gap-2">
+                                    {#if !scheduleForm.id}<div class="flex justify-between gap-2">
                                         <div class="flex gap-2">
                                             <Button
                                                 type="button"
@@ -8291,10 +8291,10 @@ return;
                                         >
                                             Lanjut: Segment
                                         </Button>
-                                    </div>
+                                    </div>{/if}
                                 {/if}
 
-                                {#if scheduleFormStep === 3}
+                                {#if scheduleForm.id || scheduleFormStep === 3}
                                     <div
                                         class="rounded-xl border border-border/70 bg-muted/20 p-3 sm:p-4"
                                     >
@@ -8379,13 +8379,13 @@ return;
                                     <div
                                         class="flex flex-wrap gap-2 border-t border-border/70 pt-4"
                                     >
-                                        <Button
+                                        {#if !scheduleForm.id}<Button
                                             type="button"
                                             variant="outline"
                                             onclick={previousScheduleStep}
                                         >
                                             Kembali
-                                        </Button>
+                                        </Button>{/if}
                                         <LoadingButton
                                             type="submit"
                                             loading={isSubmitActive('schedule')}
