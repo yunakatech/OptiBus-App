@@ -325,7 +325,10 @@ class PublicBookingService
         $requestId = 0;
         $requestCode = '';
         DB::transaction(function () use (&$requestId, &$requestCode, $tenantId, $route, $segment, $schedule, $date, $unit, $price, $pickupTime, $selectedSeats, $passengers, $data, $poolId, $holdExpiresAt, $bookingCutoffAt): void {
-            $lockedSchedule = DB::table('schedules')->where('id', (int) $schedule->id)->lockForUpdate()->first();
+            $closures = app(ScheduleClosureService::class);
+            $closures->lockTenant($tenantId);
+            $closures->assertBookable($tenantId, (int) $schedule->id, $route['name'], (int) $route['id'], $date, $schedule->jam, $unit);
+            $lockedSchedule = $this->findPublicSchedule($tenantId, $route, (int) $schedule->id, Carbon::parse($date)->dayOfWeek, $segment);
             if (! $lockedSchedule) {
                 throw ValidationException::withMessages(['schedule_id' => 'Jadwal tidak tersedia.']);
             }
@@ -511,7 +514,11 @@ class PublicBookingService
     {
         $userId ??= (int) (auth()->id() ?? 0);
 
-        $result = DB::transaction(function () use ($requestId, $userId): array {
+        $candidate = DB::table('public_booking_requests')->find($requestId);
+        $this->assertAdminRequestAccess($candidate, $userId);
+        $result = DB::transaction(function () use ($requestId, $userId, $candidate): array {
+            $closures = app(ScheduleClosureService::class);
+            $closures->lockTenant((int) $candidate->tenant_id);
             $request = DB::table('public_booking_requests')->where('id', $requestId)->lockForUpdate()->first();
             $this->assertAdminRequestAccess($request, $userId);
 
@@ -541,6 +548,8 @@ class PublicBookingService
             if (! $route || ! $schedule) {
                 throw new RuntimeException('Rute atau jadwal request tidak ditemukan.');
             }
+            $closures->assertBookable((int) $request->tenant_id, (int) $request->schedule_id,
+                $route->name, (int) $route->id, $request->tanggal, $request->jam, (int) $request->unit);
             if (! DB::table('pool_route')->where('pool_id', (int) $request->pool_id)->where('route_id', (int) $request->route_id)->exists()) {
                 throw new RuntimeException('Rute tidak terdaftar pada pool request.');
             }
@@ -897,7 +906,11 @@ class PublicBookingService
         $bookingCutoffAt = $this->bookingCutoffAt($date, (string) $schedule->jam);
         $bookingOpen = now()->lessThan($bookingCutoffAt);
         $payload = [];
+        $closed = app(ScheduleClosureService::class)->closedSlots($tenantId, [$schedule->id], $date)->get($schedule->id, []);
         for ($unit = 1; $unit <= $units; $unit++) {
+            if (in_array(0, $closed, true) || in_array($unit, $closed, true)) {
+                continue;
+            }
             $booked = $this->bookingSeatsQuery($tenantId, (int) $route['id'], (string) $route['name'], $schedule, $date, $unit)->get()->map(fn ($row): string => $this->normalizeSeat((string) $row->seat))->unique()->all();
             $held = $this->heldSeatsQuery($tenantId, (int) $route['id'], $schedule, $date, $unit)->get()->map(fn ($row): string => $this->normalizeSeat((string) $row->seat))->unique()->all();
             $layout = $this->scheduleLayout($schedule);

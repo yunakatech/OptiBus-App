@@ -28,6 +28,78 @@ class PublicBookingTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_closure_is_enforced_on_cached_console_public_booking_and_reschedule(): void
+    {
+        [$tenant, $route, $schedule] = $this->fixture();
+        $this->actingAsSuperAdminWithTenantContext($tenant);
+        $this->withSession(['active_pool_id' => DB::table('pool_route')->where('route_id', $route)->value('pool_id')]);
+        DB::table('schedules')->where('id', $schedule)->update(['units' => 2]);
+        $trip = ['tanggal' => '2026-09-02', 'rute' => 'MAKASSAR - PAREPARE'];
+        $listing = route('api.bookings.schedules', $trip);
+        $this->getJson($listing)->assertOk()->assertJsonCount(2, 'schedules.0.unit_options');
+        $url = route('api.admin.schedules.closures', $schedule);
+        $rule = ['action' => 'close', 'tanggal' => $trip['tanggal'], 'unit_no' => 1, 'repeats_weekly' => true];
+        $this->postJson($url, $rule)->assertOk();
+        $this->getJson($listing)->assertOk()->assertJsonCount(1, 'schedules.0.unit_options')
+            ->assertJsonPath('schedules.0.schedule_id', $schedule)->assertJsonPath('schedules.0.unit_options.0.unit_no', 2);
+        $this->getJson(route('api.public.booking.availability', [
+            'tenantSlug' => 'qbus-default', 'tanggal' => $trip['tanggal'], 'route_id' => $route,
+        ]))->assertOk()->assertJsonCount(1, 'schedules')->assertJsonPath('schedules.0.unit', 2);
+        $public = route('api.public.booking.requests.store', ['tenantSlug' => 'qbus-default']);
+        $this->postJson($public, $this->requestPayload($route, $schedule))->assertUnprocessable()->assertJsonValidationErrors('schedule_id');
+        $booking = $trip + ['schedule_id' => $schedule, 'jam' => '09:00', 'unit' => 1,
+            'seat' => '1', 'name' => 'SITI', 'phone' => '08123456789', 'pickup_point' => 'Terminal'];
+        $this->postJson(route('api.bookings.submit'), $booking)->assertUnprocessable()->assertJsonValidationErrors('schedule_id');
+        $id = $this->postJson(route('api.bookings.submit'), [...$booking, 'unit' => 2])->assertCreated()->json('booking_ids.0');
+        $this->postJson(route('api.bookings.update'), ['booking_id' => $id, 'schedule_id' => $schedule, 'unit' => 1])
+            ->assertUnprocessable()->assertJsonValidationErrors('schedule_id');
+        $this->assertDatabaseHas('bookings', ['id' => $id, 'unit' => 2]);
+        $this->postJson($url, [...$rule, 'unit_no' => 0])->assertUnprocessable()->assertJsonValidationErrors('tanggal');
+        $closure = DB::table('schedule_closures')->where('schedule_id', $schedule)->value('id');
+        $this->postJson($url, [...$rule, 'action' => 'reopen', 'closure_id' => $closure, 'tanggal' => '2026-09-04'])->assertOk();
+        $this->getJson($listing)->assertJsonCount(1, 'schedules.0.unit_options');
+        $this->getJson(route('api.bookings.schedules', [...$trip, 'tanggal' => '2026-09-09']))->assertJsonCount(2, 'schedules.0.unit_options');
+    }
+
+    public function test_future_holds_duplicates_and_date_only_closure(): void
+    {
+        [$tenant, $route, $schedule] = $this->fixture();
+        $public = route('api.public.booking.requests.store', ['tenantSlug' => 'qbus-default']);
+        $this->postJson($public, [...$this->requestPayload($route, $schedule), 'tanggal' => '2026-09-09'])->assertCreated();
+        $this->actingAsSuperAdminWithTenantContext($tenant);
+        $url = route('api.admin.schedules.closures', $schedule);
+        $rule = ['action' => 'close', 'tanggal' => '2026-09-02', 'unit_no' => 0];
+        $this->postJson($url, [...$rule, 'repeats_weekly' => true])->assertUnprocessable()
+            ->assertJsonValidationErrors('tanggal');
+        $duplicate = (array) DB::table('schedules')->find($schedule);
+        unset($duplicate['id']);
+        $other = DB::table('schedules')->insertGetId([...$duplicate, 'rute' => 'Nama rute lama']);
+        $this->postJson($url, $rule)->assertUnprocessable()->assertJsonValidationErrors('schedule_id');
+        DB::table('schedules')->where('id', $other)->update(['jam' => '10:00']);
+        $this->postJson($url, $rule)->assertOk();
+        $service = app(\App\Services\ScheduleClosureService::class);
+        $this->assertTrue($service->isClosed($tenant, $schedule, '2026-09-02', 1));
+        $this->assertFalse($service->isClosed($tenant, $other, '2026-09-02', 1));
+        $this->assertFalse($service->isClosed($tenant, $schedule, '2026-09-09', 1));
+        $this->postJson($url, [...$rule, 'action' => 'reopen', 'closure_id' => DB::table('schedule_closures')->value('id')])->assertOk();
+        $this->assertFalse($service->isClosed($tenant, $schedule, '2026-09-02', 1));
+        DB::table('public_booking_requests')->update(['hold_expires_at' => now()->subMinute()]);
+        $this->postJson($url, [...$rule, 'repeats_weekly' => true])->assertOk();
+    }
+
+    public function test_closure_requires_management_permission_and_matching_tenant(): void
+    {
+        [$tenant, , $schedule] = $this->fixture();
+        $rule = ['action' => 'close', 'tanggal' => '2026-09-02', 'unit_no' => 0];
+        $url = route('api.admin.schedules.closures', $schedule);
+        $this->actingAs(User::factory()->create(['tenant_id' => $tenant]));
+        $this->postJson($url, $rule)->assertForbidden();
+        $this->actingAsSuperAdminWithTenantContext($tenant);
+        DB::table('schedules')->where('id', $schedule)->update(['tenant_id' => null]);
+        $this->postJson($url, $rule)->assertNotFound();
+        $this->assertDatabaseCount('schedule_closures', 0);
+    }
+
     public function test_enabled_tenant_exposes_mobile_booking_page_and_availability(): void
     {
         [$tenantId, $routeId, $scheduleId] = $this->fixture();

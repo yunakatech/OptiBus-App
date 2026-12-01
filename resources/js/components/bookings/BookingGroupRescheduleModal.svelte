@@ -3,6 +3,8 @@
     import { Input } from '@/components/ui/input';
 
     type ScheduleItem = {
+        schedule_id: number;
+        unit_label?: string;
         jam: string;
     };
 
@@ -13,7 +15,8 @@
 
     let {
         groupRescheduleDate = $bindable(''),
-        groupRescheduleJam = $bindable(''),
+        groupRescheduleJam = '',
+        groupRescheduleScheduleId = $bindable(0),
         groupRescheduleUnit = $bindable(1),
         groupRescheduleSeat = $bindable(''),
         groupRescheduleBookingName = '',
@@ -41,6 +44,7 @@
     }: {
         groupRescheduleDate?: string;
         groupRescheduleJam?: string;
+        groupRescheduleScheduleId?: number;
         groupRescheduleUnit?: number;
         groupRescheduleSeat?: string;
         groupRescheduleBookingName?: string;
@@ -178,8 +182,11 @@
                     <select
                         id="group-reschedule-jam"
                         class="box-border flex h-9 min-w-0 max-w-full w-full rounded-xl border border-input bg-background px-3 py-1 text-sm"
-                        bind:value={groupRescheduleJam}
-                        onchange={() => void onGroupRescheduleScheduleChange()}
+                        value={groupRescheduleScheduleId}
+                        onchange={(event) => {
+                            groupRescheduleScheduleId = Number(event.currentTarget.value);
+                            void onGroupRescheduleScheduleChange();
+                        }}
                         disabled={savingGroupReschedule ||
                             loadingGroupRescheduleSchedules ||
                             groupRescheduleSchedules.length === 0}
@@ -189,9 +196,9 @@
                         {:else if groupRescheduleSchedules.length === 0}
                             <option value="">Jadwal tidak tersedia</option>
                         {:else}
-                            {#each groupRescheduleSchedules as schedule (`group-reschedule-jam-${schedule.jam}`)}
-                                <option value={schedule.jam}>
-                                    {schedule.jam}
+                            {#each groupRescheduleSchedules as schedule (schedule.schedule_id)}
+                                <option value={schedule.schedule_id}>
+                                    {schedule.jam} {schedule.unit_label ?? ''}
                                 </option>
                             {/each}
                         {/if}

@@ -9695,6 +9695,81 @@ paymentSettingsSave.post = (options?: RouteQueryOptions): RouteDefinition<'post'
         })
     
     paymentSettingsSave.form = paymentSettingsSaveForm
-const AdminOpsApiController = { luggageServicesSave, luggageServicesDelete, routesSave, routesDelete, schedulesSave, schedulesDelete, segmentsSave, segmentsDelete, unitsSave, unitsDelete, armadaCategoriesIndex, reportsSummary, reportsBookingsCsv, reportsRevenueCsv, activityLogsIndex, routesIndex, schedulesIndex, driversIndex, driversSave, driversDelete, luggageServicesIndex, luggageRatesIndex, luggageRatesSave, segmentsIndex, segmentsPublicBookingVisibility, customersTemplate, customersImport, customersIndex, customerHistory, customersSave, customersDelete, armadasExport, driversExport, driversShow, chartersIndex, chartersShow, chartersSave, chartersBulkDelete, chartersMarkBopDone, chartersMarkPaid, chartersMarkDone, chartersDelete, luggagesIndex, luggagesSave, luggagesBulkDelete, luggagesBulkStatus, luggagesMarkPaid, luggagesMarkActive, luggagesMarkDone, luggagesMarkCanceled, luggagesTracking, luggagesTrackingAdd, luggageIncidentsIndex, luggageIncidentStore, luggageIncidentUpdate, luggageIncidentClaim, luggagesDelete, assignmentsIndex, assignmentsConflicts, assignmentsSave, assignmentsBulkDelete, assignmentsDelete, customerBagasiIndex, customerBagasiSave, customerBagasiDelete, customerCharterIndex, customerCharterSave, customerCharterDelete, charterRoutesMasterIndex, charterRoutesMasterSave, charterRoutesMasterDelete, unitsIndex, armadasIndex, armadasShow, armadasSave, armadasDelete, poolOptionsIndex, poolsIndex, poolsExport, poolsSave, poolsDelete, tenantSwitch, poolSwitch, usersIndex, usersSave, userInvitationsIndex, userInvitationsSave, userInvitationsResend, userInvitationsDelete, usersVerify, usersUnverify, usersSendVerification, usersDelete, rolesIndex, rolesSave, rolesDelete, tenantsIndex, tenantsSave, tenantsDeletionPreview, tenantsArchive, tenantsPurge, tenantsDelete, tenantDeletionStatus, tenantDeletionRetry, subscriptionsIndex, subscriptionsSave, plansIndex, plansSave, invoicesIndex, invoicesMarkPaid, paymentSettingsGet, paymentSettingsSave }
+/**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::scheduleClosure
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+export const scheduleClosure = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: scheduleClosure.url(args, options),
+    method: 'post',
+})
+
+scheduleClosure.definition = {
+    methods: ["post"],
+    url: '/api/admin/schedules/{id}/closures',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::scheduleClosure
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+scheduleClosure.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
+    if (typeof args === 'string' || typeof args === 'number') {
+        args = { id: args }
+    }
+
+
+    if (Array.isArray(args)) {
+        args = {
+                    id: args[0],
+                }
+    }
+
+    args = applyUrlDefaults(args)
+
+    const parsedArgs = {
+                        id: args.id,
+                }
+
+    return scheduleClosure.definition.url
+            .replace('{id}', parsedArgs.id.toString())
+            .replace(/\/+$/, '') + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::scheduleClosure
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+scheduleClosure.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: scheduleClosure.url(args, options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::scheduleClosure
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+    const scheduleClosureForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: scheduleClosure.url(args, options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::scheduleClosure
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+        scheduleClosureForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: scheduleClosure.url(args, options),
+            method: 'post',
+        })
+
+    scheduleClosure.form = scheduleClosureForm
+
+const AdminOpsApiController = { scheduleClosure, luggageServicesSave, luggageServicesDelete, routesSave, routesDelete, schedulesSave, schedulesDelete, segmentsSave, segmentsDelete, unitsSave, unitsDelete, armadaCategoriesIndex, reportsSummary, reportsBookingsCsv, reportsRevenueCsv, activityLogsIndex, routesIndex, schedulesIndex, driversIndex, driversSave, driversDelete, luggageServicesIndex, luggageRatesIndex, luggageRatesSave, segmentsIndex, segmentsPublicBookingVisibility, customersTemplate, customersImport, customersIndex, customerHistory, customersSave, customersDelete, armadasExport, driversExport, driversShow, chartersIndex, chartersShow, chartersSave, chartersBulkDelete, chartersMarkBopDone, chartersMarkPaid, chartersMarkDone, chartersDelete, luggagesIndex, luggagesSave, luggagesBulkDelete, luggagesBulkStatus, luggagesMarkPaid, luggagesMarkActive, luggagesMarkDone, luggagesMarkCanceled, luggagesTracking, luggagesTrackingAdd, luggageIncidentsIndex, luggageIncidentStore, luggageIncidentUpdate, luggageIncidentClaim, luggagesDelete, assignmentsIndex, assignmentsConflicts, assignmentsSave, assignmentsBulkDelete, assignmentsDelete, customerBagasiIndex, customerBagasiSave, customerBagasiDelete, customerCharterIndex, customerCharterSave, customerCharterDelete, charterRoutesMasterIndex, charterRoutesMasterSave, charterRoutesMasterDelete, unitsIndex, armadasIndex, armadasShow, armadasSave, armadasDelete, poolOptionsIndex, poolsIndex, poolsExport, poolsSave, poolsDelete, tenantSwitch, poolSwitch, usersIndex, usersSave, userInvitationsIndex, userInvitationsSave, userInvitationsResend, userInvitationsDelete, usersVerify, usersUnverify, usersSendVerification, usersDelete, rolesIndex, rolesSave, rolesDelete, tenantsIndex, tenantsSave, tenantsDeletionPreview, tenantsArchive, tenantsPurge, tenantsDelete, tenantDeletionStatus, tenantDeletionRetry, subscriptionsIndex, subscriptionsSave, plansIndex, plansSave, invoicesIndex, invoicesMarkPaid, paymentSettingsGet, paymentSettingsSave }
 
 export default AdminOpsApiController

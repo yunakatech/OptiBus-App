@@ -5,6 +5,9 @@ on:
 
 jobs:
   release:
+    concurrency:
+      group: vercel-production-release
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     environment: production
     env:
@@ -45,6 +48,18 @@ jobs:
           rm .vercelignore
           vercel deploy --prebuilt --prod --skip-domain --no-wait --yes --token="$VERCEL_TOKEN" --json > deployment.json
           node scripts/wait-vercel-deployment.mjs deployment.json
+      - name: Set up PHP for release migrations
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql
+          tools: composer:v2
+      - name: Migrate production database before verification and promotion
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          trap 'rm -f .env.release' EXIT
+          install -m 600 .vercel/.env.production.local .env.release
+          php artisan migrate --env=release --database=pgsql --force --no-interaction
       - name: Smoke test deployment
         env:
           DEPLOYMENT_ID: ${{ steps.deploy.outputs.id }}

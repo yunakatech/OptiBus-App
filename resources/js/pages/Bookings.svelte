@@ -179,6 +179,7 @@ import type {FlatpickrInstance} from '@/lib/flatpickr';
     };
 
     type ScheduleItem = {
+        schedule_id: number;
         jam: string;
         units: number;
         seats: number;
@@ -555,7 +556,7 @@ import type {FlatpickrInstance} from '@/lib/flatpickr';
 
     let bookingDate = $state(today);
     let selectedRoute = $state('');
-    let selectedJam = $state('');
+    let selectedScheduleId = $state(0);
     let selectedUnit = $state(1);
     let mobileBookingStep = $state<1 | 2 | 3>(1);
 
@@ -719,7 +720,7 @@ import type {FlatpickrInstance} from '@/lib/flatpickr';
     let groupRescheduleCurrentUnit = $state(1);
     let groupRescheduleCurrentSeat = $state('');
     let groupRescheduleDate = $state('');
-    let groupRescheduleJam = $state('');
+    let groupRescheduleScheduleId = $state(0);
     let groupRescheduleUnit = $state(1);
     let groupRescheduleSeat = $state('');
     let groupRescheduleSchedules = $state<ScheduleItem[]>([]);
@@ -875,7 +876,7 @@ return;
             });
 
     const activeSchedule = () =>
-        schedules.find((item) => item.jam === selectedJam) ?? null;
+        schedules.find((item) => item.schedule_id === selectedScheduleId) ?? null;
     const scheduleSegmentCount = (schedule: ScheduleItem | null | undefined) =>
         Array.isArray(schedule?.segment_matches)
             ? schedule.segment_matches.length
@@ -941,6 +942,7 @@ return;
             label: `Slot ${index + 1}`,
         }));
     };
+    let selectedJam = $derived(activeSchedule()?.jam ?? '');
     const activeScheduleUnitOption = () => {
         const schedule = activeSchedule();
         const options = Array.isArray(schedule?.unit_options)
@@ -956,8 +958,9 @@ return;
     };
     const groupRescheduleActiveSchedule = () =>
         groupRescheduleSchedules.find(
-            (item) => item.jam === groupRescheduleJam,
+            (item) => item.schedule_id === groupRescheduleScheduleId,
         ) ?? null;
+    let groupRescheduleJam = $derived(groupRescheduleActiveSchedule()?.jam ?? '');
     const groupRescheduleUnitOptions = () => {
         const schedule = groupRescheduleActiveSchedule();
         const options = Array.isArray(schedule?.unit_options)
@@ -1799,6 +1802,7 @@ return;
                 {
                     rute: selectedRoute,
                     tanggal: bookingDate,
+                    schedule_id: selectedScheduleId,
                     jam: normalizeJamToken(selectedJam),
                     unit: selectedUnit,
                     booking_id: bookingId,
@@ -4649,7 +4653,7 @@ clearTimeout(bookingListReloadTimer);
         groupRescheduleCurrentUnit = 1;
         groupRescheduleCurrentSeat = '';
         groupRescheduleDate = '';
-        groupRescheduleJam = '';
+        groupRescheduleScheduleId = 0;
         groupRescheduleUnit = 1;
         groupRescheduleSeat = '';
         groupRescheduleSchedules = [];
@@ -4693,6 +4697,7 @@ clearTimeout(bookingListReloadTimer);
                 {
                     rute: groupRescheduleRoute,
                     tanggal: groupRescheduleDate,
+                    schedule_id: groupRescheduleScheduleId,
                     jam: normalizeJamToken(groupRescheduleJam),
                     unit: Number(groupRescheduleUnit) || 1,
                     booking_id: groupRescheduleBookingId,
@@ -4755,7 +4760,7 @@ clearTimeout(bookingListReloadTimer);
     const loadGroupRescheduleSchedules = async () => {
         if (!groupRescheduleRoute || !groupRescheduleDate) {
             groupRescheduleSchedules = [];
-            groupRescheduleJam = '';
+            groupRescheduleScheduleId = 0;
             groupRescheduleUnit = 1;
             groupRescheduleSeatOptions = [];
 
@@ -4775,7 +4780,7 @@ clearTimeout(bookingListReloadTimer);
                 : [];
 
             if (groupRescheduleSchedules.length === 0) {
-                groupRescheduleJam = '';
+                groupRescheduleScheduleId = 0;
                 groupRescheduleUnit = 1;
                 groupRescheduleSeatOptions = [];
                 groupRescheduleBookedSeatTokens = [];
@@ -4791,7 +4796,7 @@ clearTimeout(bookingListReloadTimer);
                 groupRescheduleSchedules.find(
                     (item) => item.jam === groupRescheduleCurrentJam,
                 ) ?? groupRescheduleSchedules[0];
-            groupRescheduleJam = String(matchedSchedule?.jam ?? '');
+            groupRescheduleScheduleId = matchedSchedule.schedule_id;
 
             const targetUnitOptions = (() => {
                 const options = Array.isArray(matchedSchedule?.unit_options)
@@ -4818,7 +4823,7 @@ clearTimeout(bookingListReloadTimer);
             await loadGroupRescheduleSeatOptions();
         } catch (error) {
             groupRescheduleSchedules = [];
-            groupRescheduleJam = '';
+            groupRescheduleScheduleId = 0;
             groupRescheduleUnit = 1;
             groupRescheduleSeatOptions = [];
             groupRescheduleSeatWarning =
@@ -4878,7 +4883,7 @@ clearTimeout(bookingListReloadTimer);
         groupRescheduleCurrentUnit = Number(group.unit) || 1;
         groupRescheduleCurrentSeat = normalizeSeatToken(row.seat || '');
         groupRescheduleDate = group.tanggal;
-        groupRescheduleJam = normalizeJamToken(group.jam);
+        groupRescheduleScheduleId = 0;
         groupRescheduleUnit = Number(group.unit) || 1;
         groupRescheduleSeat = normalizeSeatToken(row.seat || '');
         groupRescheduleSchedules = [];
@@ -4916,7 +4921,7 @@ clearTimeout(bookingListReloadTimer);
         groupRescheduleCurrentUnit = Number(selectedUnit) || 1;
         groupRescheduleCurrentSeat = currentSeat;
         groupRescheduleDate = bookingDate;
-        groupRescheduleJam = normalizeJamToken(selectedJam);
+        groupRescheduleScheduleId = selectedScheduleId;
         groupRescheduleUnit = Number(selectedUnit) || 1;
         groupRescheduleSeat = currentSeat;
         groupRescheduleSchedules = [];
@@ -5042,6 +5047,7 @@ clearTimeout(bookingListReloadTimer);
             const response = await apiPost('/api/bookings/update', {
                 booking_id: groupRescheduleBookingId,
                 tanggal: groupRescheduleDate,
+                schedule_id: groupRescheduleScheduleId,
                 jam,
                 unit,
                 seat,
@@ -6192,7 +6198,7 @@ throw new Error('Detail keberangkatan gagal dimuat.');
 
     const resetScheduleState = () => {
         schedules = [];
-        selectedJam = '';
+        selectedScheduleId = 0;
         selectedUnit = 1;
         seatDetailsMap = {};
         segments = [];
@@ -6267,7 +6273,7 @@ throw new Error('Detail keberangkatan gagal dimuat.');
         loadingSchedules = true;
         scheduleError = '';
         schedules = [];
-        selectedJam = '';
+        selectedScheduleId = 0;
         selectedUnit = 1;
         seatDetailsMap = {};
         formSegmentId = 0;
@@ -6286,8 +6292,8 @@ throw new Error('Detail keberangkatan gagal dimuat.');
             schedules = Array.isArray(json.schedules) ? json.schedules : [];
 
             if (schedules.length > 0) {
-                selectedJam = schedules[0].jam;
-                selectedUnit = 1;
+                selectedScheduleId = schedules[0].schedule_id;
+                selectedUnit = schedules[0].unit_options?.[0]?.unit_no ?? 1;
                 syncSegmentSelectionToSchedule();
                 await loadSeatDetails();
             }
@@ -6335,6 +6341,7 @@ throw new Error('Detail keberangkatan gagal dimuat.');
 
         try {
             const json = await apiGet('/api/bookings/seats-detail', {
+                schedule_id: selectedScheduleId,
                 rute: selectedRoute,
                 tanggal: bookingDate,
                 jam: selectedJam,
@@ -6386,7 +6393,7 @@ throw new Error('Detail keberangkatan gagal dimuat.');
     };
 
     const onScheduleChange = async () => {
-        selectedUnit = 1;
+        selectedUnit = activeSchedule()?.unit_options?.[0]?.unit_no ?? 1;
         syncSegmentSelectionToSchedule();
         await loadSeatDetails();
     };
@@ -6468,6 +6475,7 @@ throw new Error('Detail keberangkatan gagal dimuat.');
                 tanggal: bookingDate,
                 jam: selectedJam,
                 unit: Number(selectedUnit) || 1,
+                schedule_id: selectedScheduleId,
                 seats: seatCandidates,
                 passengers: passengerCandidates.map((draft) => ({
                     seat: draft.seat,
@@ -6935,15 +6943,17 @@ return;
                                         ><span>Jam keberangkatan</span><select
                                             id="booking-jam"
                                             class="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-1 text-start text-base font-medium lg:text-sm"
-                                            bind:value={selectedJam}
-                                            onchange={() =>
-                                                void onScheduleChange()}
+                                            value={selectedScheduleId}
+                                            onchange={(event) => {
+                                                selectedScheduleId = Number(event.currentTarget.value);
+                                                void onScheduleChange();
+                                            }}
                                             disabled={loadingSchedules ||
                                                 schedules.length === 0}
                                         >
-                                            <option value="">Pilih jam</option>
-                                            {#each schedules as schedule, index (`schedule-${index}-${schedule.jam}`)}
-                                                <option value={schedule.jam}>
+                                            <option value={0}>Pilih jam</option>
+                                            {#each schedules as schedule (schedule.schedule_id)}
+                                                <option value={schedule.schedule_id}>
                                                     {schedule.jam}{schedule.unit_label
                                                         ? ` | ${schedule.unit_label}`
                                                         : ''}{schedule.nama_kategori
@@ -10479,7 +10489,8 @@ return;
         {#if GroupRescheduleModalComponent}
             <GroupRescheduleModalComponent
                 bind:groupRescheduleDate
-                bind:groupRescheduleJam
+                {groupRescheduleJam}
+                bind:groupRescheduleScheduleId
                 bind:groupRescheduleUnit
                 bind:groupRescheduleSeat
                 {groupRescheduleBookingName}

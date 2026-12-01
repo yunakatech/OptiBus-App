@@ -15,7 +15,7 @@ export const prepareMobileDateInput = (picker: FlatpickrInstance): void => {
     if (!mobileInput) return;
 
     const associatedLabel = picker.input.id
-        ? Array.from(document.querySelectorAll('label[for]')).find((item) => item.htmlFor === picker.input.id)
+        ? Array.from(document.querySelectorAll<HTMLLabelElement>('label[for]')).find((item) => item.htmlFor === picker.input.id)
         : null;
     const label = picker.input.getAttribute('aria-label')
         || associatedLabel?.textContent?.trim()

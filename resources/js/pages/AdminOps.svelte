@@ -108,7 +108,15 @@
         pool_id?: number | null;
         pool_name?: string | null;
     };
+    type ClosureRule = {
+        id: number;
+        unit_no: number;
+        start_date: string;
+        end_date: string | null;
+        repeats_weekly: boolean;
+    };
     type ScheduleRow = {
+        closures?: ClosureRule[];
         id: number;
         route_id: number | null;
         route_name: string | null;
@@ -4019,6 +4027,57 @@
             }
         }
     };
+
+    let closureOpen = $state(false);
+    let closureSchedule = $state<ScheduleRow | null>(null);
+    let reopening = $state<ClosureRule | null>(null);
+    let closureUnit = $state(0);
+    let closureDate = $state('');
+    let closureWeekly = $state(false);
+    let closureBusy = $state(false);
+    let closureError = $state('');
+    const weekdayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const dateLabel = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+    function showClosure(row: ScheduleRow, rule: ClosureRule | null = null) {
+        closureSchedule = row;
+        reopening = rule;
+        closureUnit = rule?.unit_no ?? 0;
+        closureWeekly = false;
+        closureError = '';
+        const next = new Date();
+        next.setDate(next.getDate() + (Number(row.dow) - next.getDay() + 7) % 7);
+        const localDate = [next.getFullYear(), String(next.getMonth() + 1).padStart(2, '0'), String(next.getDate()).padStart(2, '0')].join('-');
+        closureDate = rule && (!rule.repeats_weekly || localDate < rule.start_date) ? rule.start_date : localDate;
+        closureOpen = true;
+    }
+
+    async function saveClosure() {
+        if (!closureSchedule || closureBusy) return;
+        closureError = '';
+        if (!reopening && new Date(closureDate + 'T12:00:00').getDay() !== Number(closureSchedule.dow)) {
+            closureError = 'Pilih tanggal yang jatuh pada hari ' + weekdayNames[closureSchedule.dow] + '.';
+            return;
+        }
+        closureBusy = true;
+        try {
+            await api('POST', `/api/admin/schedules/${closureSchedule.id}/closures`, {
+                action: reopening ? 'reopen' : 'close',
+                closure_id: reopening?.id, tanggal: closureDate,
+                unit_no: closureUnit, repeats_weekly: closureWeekly,
+            });
+            message = reopening ? 'Penutupan diakhiri mulai tanggal yang dipilih.' : 'Penutupan keberangkatan tersimpan.';
+            closureOpen = false;
+            await loadSchedules(false).catch(() => {
+                message = 'Perubahan tersimpan. Muat ulang untuk melihat daftar terbaru.';
+            });
+        } catch (error) {
+            closureError = error instanceof Error ? error.message : 'Perubahan gagal disimpan.';
+            if (!closureOpen) message = closureError;
+        } finally {
+            closureBusy = false;
+        }
+    }
 
     const loadSchedules = async (preferInertia = true) => {
         if (preferInertia && usesHybridSettings('schedules')) {
@@ -8668,6 +8727,7 @@ return;
                                                                             />
                                                                             Edit
                                                                         </DropdownMenuItem>
+                                                                        <DropdownMenuItem onclick={() => showClosure(row)}>Tutup keberangkatan</DropdownMenuItem>
                                                                         <DropdownMenuItem
                                                                             onclick={() =>
                                                                                 void removeItem(
@@ -8703,6 +8763,14 @@ return;
                                                                         'Belum ada label'}
                                                                 </span>
                                                             </div>
+                                                            {#each row.closures ?? [] as rule (rule.id)}
+                                                                <div class="my-2 flex flex-wrap items-center justify-between gap-2 border-y py-2 text-sm">
+                                                                    <span><strong>{rule.unit_no ? 'Kendaraan ' + rule.unit_no : 'Seluruh jadwal'}</strong> ditutup {rule.repeats_weekly ? 'setiap ' + weekdayNames[row.dow] + ' mulai ' : ''}{dateLabel(rule.start_date)}{rule.repeats_weekly && rule.end_date ? ' hingga ' + dateLabel(rule.end_date) : ''}</span>
+                                                                    {#if canWriteTab('schedules')}
+                                                                        <Button type="button" variant="outline" size="sm" onclick={() => showClosure(row, rule)}>Buka kembali</Button>
+                                                                    {/if}
+                                                                </div>
+                                                            {/each}
                                                             {#if rowOptions.length > 0}
                                                                 <div
                                                                     class="mt-2 space-y-1.5 sm:mt-3 sm:space-y-2"
@@ -13457,6 +13525,39 @@ return;
             {/if}
         </CardContent>
     </Card>
+    <Dialog bind:open={closureOpen}>
+        <DialogContent class="mx-4 w-[calc(100%-2rem)] max-w-md gap-4">
+            {#if closureSchedule}
+                <DialogTitle>{reopening ? 'Buka kembali keberangkatan' : 'Tutup keberangkatan'}</DialogTitle>
+                <DialogDescription>{closureSchedule.route_name || closureSchedule.rute} · {weekdayNames[closureSchedule.dow]}, {closureSchedule.jam}</DialogDescription>
+                <form class="grid min-w-0 gap-4" onsubmit={(event) => { event.preventDefault(); void saveClosure(); }}>
+                    <label class="grid gap-1.5 text-sm font-medium">Kendaraan
+                        <select bind:value={closureUnit} disabled={!!reopening || closureBusy} class="h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base">
+                            <option value={0}>Semua kendaraan pada jadwal ini</option>
+                            {#each Array.from({length: Math.max(1, closureSchedule.units)}, (_, i) => i + 1) as unit (unit)}
+                                <option value={unit}>Kendaraan {unit} · {closureSchedule.unit_options?.find((item) => item.unit_no === unit)?.label || 'Slot ' + unit}</option>
+                            {/each}
+                        </select>
+                    </label>
+                    <label class="grid min-w-0 gap-1.5 text-sm font-medium">{reopening ? 'Buka kembali mulai tanggal' : 'Tanggal penutupan'}
+                        <input type="date" bind:value={closureDate} min={reopening?.start_date} max={reopening?.end_date ?? undefined} required disabled={closureBusy} class="h-11 w-full min-w-0 max-w-full rounded-md border bg-background px-3 text-base" />
+                    </label>
+                    {#if !reopening}
+                        <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" bind:checked={closureWeekly} disabled={closureBusy} /> Ulangi setiap minggu</label>
+                        <p class="text-sm text-muted-foreground">{closureWeekly ? 'Booking ditutup setiap ' + weekdayNames[closureSchedule.dow] + ' mulai tanggal tersebut sampai dibuka kembali.' : 'Booking ditutup hanya pada tanggal yang dipilih.'}</p>
+                    {:else if reopening.repeats_weekly}
+                        <p class="text-sm text-muted-foreground">Penutupan mingguan berakhir mulai tanggal ini. Riwayat sebelumnya tetap tersimpan.</p>
+                    {/if}
+                    {#if closureError}<p role="alert" class="text-sm text-destructive">{closureError}</p>{/if}
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <Button type="button" variant="outline" disabled={closureBusy} onclick={() => closureOpen = false}>Batal</Button>
+                        <Button type="submit" disabled={closureBusy}>{closureBusy ? 'Menyimpan…' : reopening ? 'Buka kembali' : 'Tutup keberangkatan'}</Button>
+                    </div>
+                </form>
+            {/if}
+        </DialogContent>
+    </Dialog>
+
     <Dialog bind:open={customerHistoryOpen}>
         <DialogContent class="sm:max-w-3xl">
             <div class="flex items-start justify-between gap-4">

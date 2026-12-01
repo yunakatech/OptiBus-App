@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\ScheduleClosureService;
 use App\Support\ActivityLog;
 use App\Support\BookingCode;
 use App\Support\BookingPoolContext;
@@ -46,8 +47,8 @@ class BookingApiController extends Controller
         ]);
 
         $date = $validated['tanggal'];
-        $cacheKey = 'booking:routes-by-date:'.$date.':'.PoolScope::cacheKey();
-        $routes = Cache::remember($cacheKey, now()->addSeconds(30), function () use ($date) {
+        $cacheKey = 'booking:route-schedules:v1:'.$date.':'.PoolScope::cacheKey();
+        $rows = Cache::remember($cacheKey, now()->addSeconds(30), function () use ($date) {
             $dow = Carbon::createFromFormat('Y-m-d', $date)->dayOfWeek;
 
             $query = DB::table('schedules')
@@ -61,13 +62,15 @@ class BookingApiController extends Controller
                 'rute',
             );
 
-            return $query
-                ->distinct()
-                ->orderBy('rute')
-                ->pluck('rute')
-                ->values()
-                ->all();
+            return $query->orderBy('rute')->get(['id', 'rute', 'units']);
         });
+
+        $closed = app(ScheduleClosureService::class)->closedSlots(PoolScope::tenantId(), $rows->pluck('id')->all(), $date);
+        $routes = $rows->filter(function ($row) use ($closed) {
+            $slots = $closed->get($row->id, []);
+
+            return ! in_array(0, $slots, true) && array_diff(range(1, max(1, (int) $row->units)), $slots) !== [];
+        })->pluck('rute')->unique()->values()->all();
 
         return $this->ok(['routes' => $routes]);
     }
@@ -287,7 +290,8 @@ class BookingApiController extends Controller
                 ->all();
         }
 
-        $schedules = $rows->map(function ($row) use ($optionsBySchedule, $unitMap, $segments, $scheduleSegmentsPivot, $pivotSegmentMap) {
+        $closed = app(ScheduleClosureService::class)->closedSlots(PoolScope::tenantId(), $rows->pluck('id')->all(), $date);
+        $schedules = $rows->map(function ($row) use ($closed, $optionsBySchedule, $unitMap, $segments, $scheduleSegmentsPivot, $pivotSegmentMap) {
             $scheduleId = (int) ($row->id ?? 0);
             $baseUnitId = (int) ($row->unit_id ?? 0);
             $baseUnit = $baseUnitId > 0 ? ($unitMap[$baseUnitId] ?? null) : null;
@@ -347,6 +351,12 @@ class BookingApiController extends Controller
                 }
             }
 
+            $closedUnits = $closed->get($scheduleId, []);
+            $unitOptions = array_values(array_filter($unitOptions, fn ($option) => ! in_array(0, $closedUnits, true)
+                && ! in_array($option['unit_no'], $closedUnits, true)));
+            if ($unitOptions === []) {
+                return null;
+            }
             $defaultOption = collect($unitOptions)->first(static fn (array $option) => (int) ($option['unit_no'] ?? 0) === 1)
                 ?? ($unitOptions[0] ?? null);
             $defaultLayout = is_array($defaultOption) && is_array($defaultOption['layout'] ?? null)
@@ -383,6 +393,7 @@ class BookingApiController extends Controller
             }
 
             return [
+                'schedule_id' => $scheduleId,
                 'jam' => $scheduleJam,
                 'units' => (int) ($row->units ?? 1),
                 'seats' => $defaultSeats,
@@ -394,7 +405,7 @@ class BookingApiController extends Controller
                 'unit_options' => $unitOptions,
                 'segment_matches' => $segmentMatches,
             ];
-        })->values()->all();
+        })->filter()->values()->all();
 
         return $this->ok(['schedules' => $schedules]);
     }
@@ -402,6 +413,7 @@ class BookingApiController extends Controller
     public function bookedSeatsDetail(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'schedule_id' => ['nullable', 'integer', 'min:1'],
             'rute' => ['required', 'string', 'max:100'],
             'tanggal' => ['required', 'date_format:Y-m-d'],
             'jam' => ['required', 'regex:/^\d{2}:\d{2}$/'],
@@ -413,6 +425,11 @@ class BookingApiController extends Controller
 
         if (! PoolScope::canAccessRouteName((string) $validated['rute'])) {
             return $this->error('Anda tidak memiliki akses ke rute ini.', 403);
+        }
+
+        if (isset($validated['schedule_id'])) {
+            app(ScheduleClosureService::class)->assertBookable(PoolScope::tenantId(), $validated['schedule_id'], $validated['rute'],
+                PoolScope::routeIdForName($validated['rute']), $validated['tanggal'], $validated['jam'], $unit);
         }
 
         $query = DB::table('bookings as b')
@@ -475,8 +492,9 @@ class BookingApiController extends Controller
         if (SchemaCache::hasTable('schedule_segment') && ! empty($details)) {
             $dow = Carbon::createFromFormat('Y-m-d', $validated['tanggal'])->dayOfWeek;
             $scheduleQuery = DB::table('schedules')
+                ->when(isset($validated['schedule_id']), fn ($q) => $q->where('id', $validated['schedule_id']))
                 ->where('dow', $dow)
-                ->where('jam', $jamSql);
+                ->whereIn('jam', [$validated['jam'], $jamSql]);
             if (SchemaCache::hasColumn('schedules', 'tenant_id')) {
                 PoolScope::applyTenantScope($scheduleQuery, 'tenant_id');
             }
@@ -517,6 +535,7 @@ class BookingApiController extends Controller
             'tanggal' => ['required', 'date_format:Y-m-d'],
             'jam' => ['required', 'regex:/^\d{2}:\d{2}$/'],
             'unit' => ['nullable', 'integer', 'min:1'],
+            'schedule_id' => ['nullable', 'integer', 'min:1'],
             'booking_id' => ['nullable', 'integer', 'min:1'],
             'current_seat' => ['nullable', 'string', 'max:20'],
         ]);
@@ -533,9 +552,12 @@ class BookingApiController extends Controller
             return $this->error('Anda tidak memiliki akses ke rute ini.', 403);
         }
 
+        app(ScheduleClosureService::class)->assertBookable(PoolScope::tenantId(), (int) ($validated['schedule_id'] ?? 0),
+            $rute, PoolScope::routeIdForName($rute), $tanggal, $jam, $unit);
         $scheduleQuery = DB::table('schedules as s')
+            ->when(isset($validated['schedule_id']), fn ($q) => $q->where('s.id', $validated['schedule_id']))
             ->where('s.dow', $dow)
-            ->where('s.jam', $jamSql)
+            ->whereIn('s.jam', [$jam, $jamSql])
             ->orderBy('s.id');
         if (SchemaCache::hasColumn('schedules', 'tenant_id')) {
             PoolScope::applyTenantScope($scheduleQuery, 's.tenant_id');
@@ -1559,6 +1581,7 @@ class BookingApiController extends Controller
         BookingPoolContext::requirePool((int) ($request->user()?->id ?? 0));
 
         $data = $request->validate([
+            'schedule_id' => ['nullable', 'integer', 'min:1'],
             'rute' => ['required', 'string', 'max:100'],
             'tanggal' => ['required', 'date_format:Y-m-d'],
             'jam' => ['required', 'regex:/^\d{2}:\d{2}$/'],
@@ -1689,9 +1712,11 @@ class BookingApiController extends Controller
         $createdByUserId = $request->user()?->id;
         $createdByUsername = $request->user()?->name ?: $request->user()?->email ?: 'System';
 
+        $tenantId = TenantWriteContext::requireTenant();
+        $scheduleId = (int) ($data['schedule_id'] ?? 0);
         try {
             $result = DB::transaction(function () use (
-                $rute,
+                $tenantId, $scheduleId, $rute,
                 $tanggal,
                 $jamSql,
                 $unit,
@@ -1701,6 +1726,9 @@ class BookingApiController extends Controller
                 $createdByUsername,
                 $routeId,
             ) {
+                $closures = app(ScheduleClosureService::class);
+                $closures->lockTenant($tenantId);
+                $closures->assertBookable($tenantId, $scheduleId, $rute, $routeId, $tanggal, $jamSql, $unit);
                 $supportsDepartureCode = $this->bookingsHasDepartureCode();
                 $supportsTicketCode = $this->bookingsHasTicketCode();
                 $departureCode = BookingCode::departureCode($tanggal, substr($jamSql, 0, 5), $unit, $rute);
@@ -1792,6 +1820,8 @@ class BookingApiController extends Controller
 
                 return ['ids' => $ids, 'records' => $records, 'departure_code' => $departureCode];
             }, 3);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             return $this->error('exception', 500, ['detail' => $e->getMessage()]);
         }
@@ -1814,6 +1844,7 @@ class BookingApiController extends Controller
         return $this->ok([
             'added' => count($seats),
             'booking_ids' => $result['ids'],
+            'schedule_id' => $scheduleId ?: null,
             'booking_records' => $result['records'] ?? [],
             'departure_code' => $result['departure_code'] ?? BookingCode::departureCode($tanggal, substr($jamSql, 0, 5), $unit, $rute),
             'rute' => $rute,
@@ -1825,9 +1856,20 @@ class BookingApiController extends Controller
 
     public function update(Request $request): JsonResponse
     {
-        $this->requireTenantWriteContext();
+        $tenantId = TenantWriteContext::requireTenant();
+
+        return DB::transaction(function () use ($request, $tenantId) {
+            app(ScheduleClosureService::class)->lockTenant($tenantId);
+
+            return $this->updateBooking($request, $tenantId);
+        }, 3);
+    }
+
+    private function updateBooking(Request $request, int $tenantId): JsonResponse
+    {
 
         $payload = $request->validate([
+            'schedule_id' => ['nullable', 'integer', 'min:1'],
             'booking_id' => ['nullable', 'integer', 'min:1'],
             'id' => ['nullable', 'integer', 'min:1'],
             'rute' => ['nullable', 'string', 'max:100'],
@@ -1956,6 +1998,11 @@ class BookingApiController extends Controller
             || $targetJam !== (string) ($current['jam'] ?? '')
             || $targetUnit !== (int) ($current['unit'] ?? 1);
 
+        if ($tripChanged || isset($payload['schedule_id'])) {
+            app(ScheduleClosureService::class)->assertBookable($tenantId, (int) ($payload['schedule_id'] ?? 0),
+                $targetRoute, $targetRouteId, $targetDate, $targetJam, $targetUnit);
+        }
+
         $conflictQuery = DB::table('bookings')
             ->where('tanggal', $targetDate)
             ->where('jam', $targetJam)
@@ -2041,6 +2088,7 @@ class BookingApiController extends Controller
             'message' => 'Booking berhasil diperbarui',
             'departure_code' => $departureCode,
             'trip_changed' => $tripChanged,
+            'schedule_id' => $payload['schedule_id'] ?? null,
             'rute' => $targetRoute,
             'tanggal' => $targetDate,
             'jam' => substr($targetJam, 0, 5),

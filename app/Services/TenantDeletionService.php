@@ -33,6 +33,7 @@ class TenantDeletionService
      * @var array<int, string>
      */
     private const DIRECT_STEPS = [
+        'schedule_closures',
         'activity_logs',
         'luggage_segment_rates',
         'tenant_invitations',

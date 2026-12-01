@@ -313,6 +313,7 @@ Route::middleware(['auth', 'verified', 'subscription.active'])->group(function (
         Route::delete('routes/{id}', [AdminOpsApiController::class, 'routesDelete'])->middleware('permission:master.manage')->name('routes.delete');
 
         Route::get('schedules', [AdminOpsApiController::class, 'schedulesIndex'])->middleware('permission:master.view')->name('schedules.index');
+        Route::post('schedules/{id}/closures', [AdminOpsApiController::class, 'scheduleClosure'])->whereNumber('id')->middleware('permission:master.manage')->name('schedules.closures');
         Route::post('schedules', [AdminOpsApiController::class, 'schedulesSave'])->middleware('permission:master.manage')->name('schedules.save');
         Route::delete('schedules/{id}', [AdminOpsApiController::class, 'schedulesDelete'])->middleware('permission:master.manage')->name('schedules.delete');
 

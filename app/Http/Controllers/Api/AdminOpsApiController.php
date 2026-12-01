@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\LuggagePricingService;
 use App\Services\PaymentGateway;
+use App\Services\ScheduleClosureService;
 use App\Services\TenantDeletionService;
 use App\Services\TenantInvitationService;
 use App\Services\TenantProvisioningService;
@@ -381,7 +382,14 @@ class AdminOpsApiController extends Controller
             }
         }
 
-        $rows = $rows->map(function ($row) use ($optionsBySchedule) {
+        $closures = DB::table('schedule_closures')->where('tenant_id', PoolScope::tenantId())
+            ->whereIn('schedule_id', $rows->pluck('id'))
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', today()->toDateString()))
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereColumn('end_date', '>=', 'start_date'))
+            ->orderBy('start_date')->get()->groupBy('schedule_id');
+
+        $rows = $rows->map(function ($row) use ($optionsBySchedule, $closures) {
+            $row->closures = $closures->get($row->id, []);
             $scheduleId = (int) ($row->id ?? 0);
             $row->unit_options = $optionsBySchedule[$scheduleId] ?? [];
 
@@ -392,6 +400,20 @@ class AdminOpsApiController extends Controller
             'schedules' => $rows,
             ...($pagination !== null ? ['pagination' => $pagination] : []),
         ]);
+    }
+
+    public function scheduleClosure(Request $request, int $id, ScheduleClosureService $closures): JsonResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:close,reopen'],
+            'tanggal' => ['required', 'date_format:Y-m-d'],
+            'unit_no' => ['required', 'integer', 'min:0'],
+            'repeats_weekly' => ['sometimes', 'boolean'],
+            'closure_id' => ['required_if:action,reopen', 'integer', 'min:1'],
+        ]);
+        $closures->change(TenantWriteContext::requireTenant(), $id, $data);
+
+        return $this->ok();
     }
 
     public function schedulesSave(Request $request): JsonResponse
@@ -541,8 +563,16 @@ class AdminOpsApiController extends Controller
             }
         }
 
+        $tenantId = TenantWriteContext::requireTenant();
         try {
-            return DB::transaction(function () use ($id, $payload, $normalizedLabels, $normalizedUnitIds, $segmentConfigs) {
+            return DB::transaction(function () use ($tenantId, $id, $payload, $normalizedLabels, $normalizedUnitIds, $segmentConfigs) {
+                $closures = app(ScheduleClosureService::class);
+                $closures->lockTenant($tenantId);
+                $existing = $id ? DB::table('schedules')->where('tenant_id', $tenantId)->find($id) : null;
+                if ($id && (! $existing || ! PoolScope::canAccessRouteName($existing->rute))) {
+                    return $this->error('Jadwal tidak ditemukan.', 404);
+                }
+                $closures->guardScheduleEdit($tenantId, $existing, $payload);
                 $scheduleId = $id;
                 if ($scheduleId > 0) {
                     $scheduleUpdate = DB::table('schedules')->where('id', $scheduleId);
@@ -616,10 +646,27 @@ class AdminOpsApiController extends Controller
 
     public function schedulesDelete(int $id): JsonResponse
     {
+        $tenantId = TenantWriteContext::requireTenant();
+
+        return DB::transaction(function () use ($tenantId, $id) {
+            app(ScheduleClosureService::class)->lockTenant($tenantId);
+
+            return $this->deleteSchedule($tenantId, $id);
+        }, 3);
+    }
+
+    private function deleteSchedule(int $tenantId, int $id): JsonResponse
+    {
         $scheduleQuery = DB::table('schedules')->where('id', $id);
         $this->applyWriteTenantScopeIfExists($scheduleQuery, 'schedules');
+        PoolScope::applyRouteScope($scheduleQuery, 'route_id', 'rute');
         if (! $scheduleQuery->exists()) {
             return $this->error('Schedule not found.', 404);
+        }
+        if (DB::table('schedule_closures')->where('tenant_id', $tenantId)->where('schedule_id', $id)
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', today()->toDateString()))
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereColumn('end_date', '>=', 'start_date'))->exists()) {
+            return $this->error('Buka kembali penutupan sebelum menghapus jadwal.', 409);
         }
 
         if ($this->hasScheduleUnitsTable()) {

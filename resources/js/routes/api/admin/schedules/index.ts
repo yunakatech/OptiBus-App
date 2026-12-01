@@ -216,7 +216,83 @@ deleteMethod.delete = (args: { id: string | number } | [id: string | number ] | 
         })
     
     deleteMethod.form = deleteMethodForm
+/**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::closures
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+export const closures = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: closures.url(args, options),
+    method: 'post',
+})
+
+closures.definition = {
+    methods: ["post"],
+    url: '/api/admin/schedules/{id}/closures',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::closures
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+closures.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
+    if (typeof args === 'string' || typeof args === 'number') {
+        args = { id: args }
+    }
+
+
+    if (Array.isArray(args)) {
+        args = {
+                    id: args[0],
+                }
+    }
+
+    args = applyUrlDefaults(args)
+
+    const parsedArgs = {
+                        id: args.id,
+                }
+
+    return closures.definition.url
+            .replace('{id}', parsedArgs.id.toString())
+            .replace(/\/+$/, '') + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::closures
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+closures.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: closures.url(args, options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::closures
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+    const closuresForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: closures.url(args, options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\Api\AdminOpsApiController::closures
+ * @see app/Http/Controllers/Api/AdminOpsApiController.php:405
+ * @route '/api/admin/schedules/{id}/closures'
+ */
+        closuresForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: closures.url(args, options),
+            method: 'post',
+        })
+
+    closures.form = closuresForm
+
 const schedules = {
+    closures: Object.assign(closures, closures),
     index: Object.assign(index, index),
 save: Object.assign(save, save),
 delete: Object.assign(deleteMethod, deleteMethod),
