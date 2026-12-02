@@ -4726,8 +4726,12 @@ class AdminOpsApiController extends Controller
             return $blocked;
         }
 
+        // A manifest is operationally finished once the vehicle has arrived.
+        // Keep resources blocked only while an earlier departure is still in
+        // progress; a closed/canceled/arrived manifest must not hide its
+        // driver or vehicle from the next assignment lookup.
         $query = DB::table('trip_assignments as t')->where('t.tanggal', '<', now()->toDateString())
-            ->whereNotIn(DB::raw("LOWER(TRIM(COALESCE(t.status, '')))"), ['closed', 'canceled']);
+            ->whereNotIn(DB::raw("LOWER(TRIM(COALESCE(t.status, '')))"), ['closed', 'canceled', 'arrived']);
         $this->applyTenantScopeIfExists($query, 'trip_assignments', 't');
         $columns = ['t.id', 't.rute', 't.tanggal', 't.jam', 't.unit', 't.status'];
         foreach (['tenant_id', 'driver_id', 'armada_id', 'armada_nopol'] as $column) {

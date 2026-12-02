@@ -128,6 +128,10 @@ class AdminOpsApiTest extends TestCase
         DB::table('trip_assignments')->where('id', $assignmentId)->update(['status' => 'closed']);
         $this->assertContains($blockedDriver, array_column($this->getJson(route('api.admin.drivers.index', ['available_for_departure' => 1]))->assertOk()->json('drivers'), 'id'));
         $this->assertContains($blockedArmada, array_column($this->getJson(route('api.admin.armadas.index', ['available_for_departure' => 1]))->assertOk()->json('armadas'), 'id'));
+
+        DB::table('trip_assignments')->where('id', $assignmentId)->update(['status' => 'arrived']);
+        $this->assertContains($blockedDriver, array_column($this->getJson(route('api.admin.drivers.index', ['available_for_departure' => 1]))->assertOk()->json('drivers'), 'id'));
+        $this->assertContains($blockedArmada, array_column($this->getJson(route('api.admin.armadas.index', ['available_for_departure' => 1]))->assertOk()->json('armadas'), 'id'));
     }
 
     public function test_private_subscription_entitlements_are_saved_and_cleared_by_api(): void
