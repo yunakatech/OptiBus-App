@@ -5828,6 +5828,7 @@ clearTimeout(bookingListReloadTimer);
         }
     };
 
+    const groupDetailPrefetches = new Map<string, Promise<BookingGroup>>();
     const ensureGroupDetails = async (
         group: BookingGroup,
     ): Promise<BookingGroup> => {
@@ -5835,16 +5836,33 @@ clearTimeout(bookingListReloadTimer);
 return group;
 }
 
-        const payload = await apiGet(
+        const pending = groupDetailPrefetches.get(group.key);
+        if (pending) {
+            return pending;
+        }
+
+        const request = apiGet(
             `/api/bookings/groups/${encodeURIComponent(group.key)}`,
             {},
-        );
+        ).then((payload) => {
+            if (!payload?.group) {
+                throw new Error('Detail keberangkatan gagal dimuat.');
+            }
 
-        if (!payload?.group) {
-throw new Error('Detail keberangkatan gagal dimuat.');
-}
+            return payload.group as BookingGroup;
+        });
+        groupDetailPrefetches.set(group.key, request);
 
-        return payload.group as BookingGroup;
+        try {
+            return await request;
+        } finally {
+            groupDetailPrefetches.delete(group.key);
+        }
+    };
+    const prefetchGroupDetails = (group: BookingGroup) => {
+        if (group.detail_loaded === false) {
+            void ensureGroupDetails(group).catch(() => undefined);
+        }
     };
     const openQuickDriver = async (group: BookingGroup) => {
         if (tenantWriteDisabled || isManifestLocked(group) || isCanceledDeparture(group)) return;
@@ -5899,20 +5917,9 @@ throw new Error('Detail keberangkatan gagal dimuat.');
         };
 
         try {
-            const textPromise = buildText();
-            if (window.isSecureContext && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-                try {
-                    await navigator.clipboard.write([
-                        new ClipboardItem({
-                            'text/plain': textPromise.then((text) => new Blob([text], { type: 'text/plain' })),
-                        }),
-                    ]);
-                } catch {
-                    await copyText(await textPromise);
-                }
-            } else {
-                await copyText(await textPromise);
-            }
+            // Use writeText rather than ClipboardItem: iOS Safari does not
+            // reliably accept a promise-backed ClipboardItem after a menu tap.
+            await copyText(await buildText());
             formSuccess = 'Data jadwal berhasil disalin.';
             formError = '';
             if (groupDetailPage) showSuccess(formSuccess);
@@ -5971,8 +5978,7 @@ throw new Error('Detail keberangkatan gagal dimuat.');
         if (
             typeof navigator !== 'undefined' &&
             navigator.clipboard &&
-            typeof navigator.clipboard.writeText === 'function' &&
-            window.isSecureContext
+            typeof navigator.clipboard.writeText === 'function'
         ) {
             try {
                 await navigator.clipboard.writeText(text);
@@ -5987,8 +5993,14 @@ throw new Error('Detail keberangkatan gagal dimuat.');
         textarea.value = text;
         textarea.setAttribute('readonly', 'true');
         textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        textarea.style.pointerEvents = 'none';
+        textarea.style.top = '0';
+        textarea.style.left = '0';
+        textarea.style.width = '1px';
+        textarea.style.height = '1px';
+        textarea.style.padding = '0';
+        textarea.style.border = '0';
+        textarea.style.opacity = '0.01';
+        textarea.style.fontSize = '16px';
         document.body.appendChild(textarea);
         textarea.focus();
         textarea.select();
@@ -11468,6 +11480,7 @@ return;
                                                                                             variant="ghost"
                                                                                             class="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground"
                                                                                             aria-label={`Aksi keberangkatan ${group.departure_code}`}
+                                                                                            onpointerdown={() => prefetchGroupDetails(group)}
                                                                                             onclick={props.onclick}
                                                                                             aria-expanded={props[
                                                                                                 'aria-expanded'
@@ -11665,6 +11678,7 @@ return;
                                                             variant="ghost"
                                                             class="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground"
                                                             aria-label={`Aksi keberangkatan ${group.departure_code}`}
+                                                            onpointerdown={() => prefetchGroupDetails(group)}
                                                             onclick={props.onclick}
                                                             aria-expanded={props[
                                                                 'aria-expanded'

@@ -101,6 +101,13 @@ picker.altInput.disabled = nextDisabled;
 <label class="grid gap-1.5 text-sm font-medium text-foreground">
     <span>{label}</span>
     <span class="relative block">
+        {#if !value}
+            <span
+                class="date-input-placeholder pointer-events-none absolute inset-0 z-[1] hidden items-center justify-center pr-8 pl-3 text-base font-normal text-muted-foreground"
+                aria-hidden="true"
+            >{placeholder}</span
+            >
+        {/if}
         <input
             bind:this={input}
             type="date"
@@ -110,7 +117,8 @@ picker.altInput.disabled = nextDisabled;
             {disabled}
             aria-label={label}
             {placeholder}
-            class="h-12 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground shadow-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-70"
+            class="date-input h-12 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground shadow-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-70"
+            class:date-input-empty={!value}
             onchange={(event) => {
                 value = event.currentTarget.value;
             }}
@@ -134,5 +142,20 @@ picker.altInput.disabled = nextDisabled;
     :global(.flatpickr-calendar.filter-date-calendar .flatpickr-day.endRange) {
         border-color: var(--primary);
         background: var(--primary);
+    }
+
+    .date-input-empty {
+        color: transparent;
+    }
+
+    @media (max-width: 767px), (pointer: coarse) {
+        .date-input-placeholder {
+            display: flex;
+        }
+
+        .date-input {
+            text-align: center;
+            padding-inline: 2.75rem;
+        }
     }
 </style>
