@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\PoolScope;
+use App\Support\SchemaCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -11,6 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class ScheduleClosureService
 {
+    public function available(): bool
+    {
+        return SchemaCache::hasTable('schedule_closures');
+    }
+
     // Acquire this before reading a trip inside a write transaction. A tenant
     // row also exists when a legacy booking has no corresponding schedule.
     public function lockTenant(int $tenantId): void
@@ -25,6 +31,10 @@ class ScheduleClosureService
 
     public function closedSlots(int $tenantId, array $ids, string $date): Collection
     {
+        if ($ids === [] || ! $this->available()) {
+            return collect();
+        }
+
         $weekday = CarbonImmutable::parse($date)->dayOfWeek;
 
         return DB::table('schedule_closures')
@@ -77,6 +87,8 @@ class ScheduleClosureService
 
     public function change(int $tenantId, int $id, array $data): void
     {
+        abort_unless($this->available(), 503, 'Penutupan jadwal belum tersedia. Administrator perlu menjalankan migrasi database.');
+
         DB::transaction(function () use ($tenantId, $id, $data) {
             $this->lockTenant($tenantId);
             $query = DB::table('schedules')->where('tenant_id', $tenantId)->where('id', $id);
@@ -154,6 +166,10 @@ class ScheduleClosureService
 
     public function guardScheduleEdit(int $tenantId, ?object $existing, array $target): void
     {
+        if (! $this->available()) {
+            return;
+        }
+
         $rules = DB::table('schedule_closures')->where('tenant_id', $tenantId)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', today()->toDateString()))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereColumn('end_date', '>=', 'start_date'));

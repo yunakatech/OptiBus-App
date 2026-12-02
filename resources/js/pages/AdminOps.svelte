@@ -116,6 +116,8 @@
         repeats_weekly: boolean;
     };
     type ScheduleRow = {
+        closures_available: boolean;
+        segment_configs: Array<{ segment_id: number; jam_pickup: string }>;
         closures?: ClosureRule[];
         id: number;
         route_id: number | null;
@@ -5222,6 +5224,7 @@ return;
             const selectedRouteId = scheduleRouteIdByName(activeRoute);
             const normalizedJam = segmentJamLabel(scheduleForm.jam);
             const hasSegmentConfigs =
+                scheduleManualSegments &&
                 Array.isArray(scheduleForm.segment_configs) &&
                 scheduleForm.segment_configs.length > 0;
 
@@ -5351,23 +5354,7 @@ return;
                 row.units || labels.length || unitIdsFromOptions.length || 1,
             ),
         );
-        // Rebuild segment_configs from segment_matches on the row
-        const segmentMatches = Array.isArray(
-            (row as Record<string, unknown>).segment_matches,
-        )
-            ? ((row as Record<string, unknown>).segment_matches as Array<{
-                  id: number;
-                  jam_pickups: string[];
-                  jam: string;
-              }>)
-            : [];
-        const loadedSegmentConfigs = segmentMatches.map((seg) => ({
-            segment_id: Number(seg.id),
-            jam_pickup:
-                (Array.isArray(seg.jam_pickups) && seg.jam_pickups[0]
-                    ? seg.jam_pickups[0]
-                    : segmentJamLabel(seg.jam)) || '08:00',
-        }));
+        const loadedSegmentConfigs = row.segment_configs ?? [];
         scheduleForm = {
             id: row.id,
             rute: selectedScheduleRoute,
@@ -7996,7 +7983,7 @@ return;
                                                     onclick={toggleScheduleManualSegments}
                                                 >
                                                     {scheduleManualSegments
-                                                        ? 'Tutup pengaturan'
+                                                        ? 'Gunakan otomatis'
                                                         : 'Atur manual'}
                                                 </Button>
                                             </div>
@@ -8135,6 +8122,8 @@ return;
                                                             </span>
                                                         {/if}
                                                     </div>
+                                                {:else}
+                                                    <p class="text-sm text-muted-foreground">Belum ada segmen pada rute ini.</p>
                                                 {/each}
                                             </div>
                                         {:else}
@@ -8187,9 +8176,9 @@ return;
                                                     <p
                                                         class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs md:text-[11px] text-amber-700"
                                                     >
-                                                        Belum ada segment untuk
-                                                        rute ini. Jadwal tetap
-                                                        dapat disimpan.
+                                                        {scheduleSegmentsForRoute().length
+                                                            ? 'Tidak ada jam jemput yang cocok. Pilih Atur manual untuk menggunakan segmen rute ini.'
+                                                            : 'Belum ada segmen pada rute ini. Jadwal tetap dapat disimpan.'}
                                                     </p>
                                                 {/if}
                                             </div>
@@ -8727,7 +8716,9 @@ return;
                                                                             />
                                                                             Edit
                                                                         </DropdownMenuItem>
-                                                                        <DropdownMenuItem onclick={() => showClosure(row)}>Tutup keberangkatan</DropdownMenuItem>
+                                                                        {#if row.closures_available}
+                                                                            <DropdownMenuItem onclick={() => showClosure(row)}>Tutup keberangkatan</DropdownMenuItem>
+                                                                        {/if}
                                                                         <DropdownMenuItem
                                                                             onclick={() =>
                                                                                 void removeItem(

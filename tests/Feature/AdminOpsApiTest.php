@@ -426,6 +426,33 @@ class AdminOpsApiTest extends TestCase
             ->assertJsonPath('schedules.0.segment_jam_pickups.1', '08:45');
     }
 
+    public function test_schedule_segments_work_before_closure_migration_and_round_trip_manual_pickups(): void
+    {
+        $this->actingAsSuperAdmin();
+        $tenant = $this->defaultTenantId();
+        $route = DB::table('routes')->insertGetId(['tenant_id' => $tenant, 'name' => 'A - B', 'origin' => 'A', 'destination' => 'B', 'created_at' => now()]);
+        $segment = DB::table('segments')->insertGetId(['tenant_id' => $tenant, 'route_id' => $route, 'rute' => 'A - C', 'jam' => '09:00:00', 'harga' => 10000, 'created_at' => now()]);
+        $payload = ['route_id' => $route, 'dow' => 0, 'jam' => '09:00', 'units' => 1];
+        Schema::drop('schedule_closures');
+        \App\Support\SchemaCache::flush();
+        try {
+            $id = $this->postJson(route('api.admin.schedules.save'), $payload)->assertCreated()->json('id');
+            $list = route('api.admin.schedules.index', ['route_id' => $route]);
+            $this->getJson($list)->assertOk()->assertJsonPath('schedules.0.closures_available', false)
+                ->assertJsonPath('schedules.0.segment_configs', [])->assertJsonPath('schedules.0.segment_matches.0.id', $segment);
+            $manual = [['segment_id' => $segment, 'jam_pickup' => '09:45']];
+            $this->postJson(route('api.admin.schedules.save'), $payload + ['id' => $id, 'segment_configs' => $manual])->assertOk();
+            $this->getJson($list)->assertOk()->assertJsonPath('schedules.0.segment_configs', $manual)
+                ->assertJsonPath('schedules.0.segment_matches.0.jam_pickups', ['09:45']);
+            $this->postJson(route('api.admin.schedules.save'), $payload + ['id' => $id, 'segment_configs' => []])->assertOk();
+            $this->getJson($list)->assertJsonPath('schedules.0.segment_configs', []);
+            $this->postJson(route('api.admin.schedules.closures', $id), ['action' => 'close', 'tanggal' => '2026-12-06', 'unit_no' => 0])->assertServiceUnavailable();
+            $this->deleteJson(route('api.admin.schedules.delete', $id))->assertOk();
+        } finally {
+            \App\Support\SchemaCache::flush();
+        }
+    }
+
     public function test_segment_multi_pickup_persists_and_schedule_mapping_is_strict(): void
     {
         $this->actingAsSuperAdmin();

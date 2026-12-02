@@ -307,6 +307,10 @@ class AdminOpsApiController extends Controller
             $scheduleJam = substr((string) ($row->jam ?? ''), 0, 5);
             $scheduleId = (int) ($row->id ?? 0);
             $explicitMappings = $scheduleSegmentsPivot[$scheduleId] ?? [];
+            $row->segment_configs = [];
+            foreach ($explicitMappings as $segmentId => $pickup) {
+                $row->segment_configs[] = ['segment_id' => $segmentId, 'jam_pickup' => $pickup];
+            }
 
             $segmentMatches = array_values(array_filter(
                 $segmentCache[$cacheKey],
@@ -382,13 +386,15 @@ class AdminOpsApiController extends Controller
             }
         }
 
-        $closures = DB::table('schedule_closures')->where('tenant_id', PoolScope::tenantId())
+        $closuresAvailable = app(ScheduleClosureService::class)->available();
+        $closures = $closuresAvailable ? DB::table('schedule_closures')->where('tenant_id', PoolScope::tenantId())
             ->whereIn('schedule_id', $rows->pluck('id'))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', today()->toDateString()))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereColumn('end_date', '>=', 'start_date'))
-            ->orderBy('start_date')->get()->groupBy('schedule_id');
+            ->orderBy('start_date')->get()->groupBy('schedule_id') : collect();
 
-        $rows = $rows->map(function ($row) use ($optionsBySchedule, $closures) {
+        $rows = $rows->map(function ($row) use ($optionsBySchedule, $closures, $closuresAvailable) {
+            $row->closures_available = $closuresAvailable;
             $row->closures = $closures->get($row->id, []);
             $scheduleId = (int) ($row->id ?? 0);
             $row->unit_options = $optionsBySchedule[$scheduleId] ?? [];
@@ -472,6 +478,9 @@ class AdminOpsApiController extends Controller
         }
 
         $segmentConfigs = is_array($data['segment_configs'] ?? null) ? $data['segment_configs'] : [];
+        if ($segmentConfigs !== [] && ! SchemaCache::hasTable('schedule_segment')) {
+            return $this->error('Pengaturan segmen manual belum tersedia. Administrator perlu menjalankan migrasi database.', 503);
+        }
 
         // Validasi duplikat dihapus agar satu jam jadwal bisa dibuat berulang kali untuk segment berbeda
         // $duplicateQuery = DB::table('schedules')->...
@@ -634,13 +643,9 @@ class AdminOpsApiController extends Controller
                 return $this->ok(['message' => 'Schedule created.', 'id' => $scheduleId], 201);
             });
         } catch (QueryException $e) {
-            $msg = $e->getMessage();
-            // Extract shorter postgres error message if possible
-            if (preg_match('/ERROR:\s*(.+?)(?:\s+DETAIL|\s+HINT|$)/s', $msg, $m)) {
-                $msg = trim($m[1]);
-            }
+            report($e);
 
-            return $this->error('Failed saving schedule: '.$msg, 500);
+            return $this->error('Jadwal gagal disimpan. Silakan coba lagi atau hubungi administrator.', 500);
         }
     }
 
@@ -663,7 +668,7 @@ class AdminOpsApiController extends Controller
         if (! $scheduleQuery->exists()) {
             return $this->error('Schedule not found.', 404);
         }
-        if (DB::table('schedule_closures')->where('tenant_id', $tenantId)->where('schedule_id', $id)
+        if (app(ScheduleClosureService::class)->available() && DB::table('schedule_closures')->where('tenant_id', $tenantId)->where('schedule_id', $id)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', today()->toDateString()))
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereColumn('end_date', '>=', 'start_date'))->exists()) {
             return $this->error('Buka kembali penutupan sebelum menghapus jadwal.', 409);
