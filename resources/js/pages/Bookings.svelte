@@ -2993,17 +2993,6 @@ return;
     const isReadonlyHistoryGroup = (group: BookingGroup | null | undefined) => {
         return !!group && isManifestLocked(group);
     };
-    const isReadonlyHistoryBooking = (bookingId: number) => {
-        if (!openGroupDetail || bookingId <= 0) {
-            return false;
-        }
-
-        if (!isHistoryGroup(openGroupDetail)) {
-            return false;
-        }
-
-        return openGroupDetail.bookings.some((row) => row.id === bookingId);
-    };
     const formatGroupDateLabel = (tanggal: string) => {
         const parsed = new Date(
             `${String(tanggal || '').slice(0, 10)}T00:00:00`,
@@ -4365,13 +4354,6 @@ clearTimeout(bookingListReloadTimer);
         if (isManifestLocked(openGroupDetail)) {
             formError =
                 'Manifest sudah ditutup. Booking tidak bisa dibatalkan lagi.';
-            formSuccess = '';
-
-            return;
-        }
-
-        if (isReadonlyHistoryBooking(bookingId)) {
-            formError = 'Data history tidak bisa dibatalkan.';
             formSuccess = '';
 
             return;

@@ -885,6 +885,47 @@ class BookingApiTest extends TestCase
         ]);
     }
 
+    public function test_cancel_booking_is_allowed_after_arrival_until_manifest_is_closed(): void
+    {
+        $this->actingAsSuperAdmin();
+
+        $bookingId = DB::table('bookings')->insertGetId([
+            'rute' => 'PINRANG - MAKASSAR',
+            'tanggal' => '2026-05-15',
+            'jam' => '09:00:00',
+            'unit' => 1,
+            'seat' => '2',
+            'name' => 'PENUMPANG ARRIVED',
+            'phone' => '081234567890',
+            'pickup_point' => 'Terminal',
+            'pembayaran' => 'Lunas',
+            'status' => 'active',
+            'price' => 150000,
+            'discount' => 0,
+            'created_at' => now(),
+        ]);
+
+        DB::table('trip_assignments')->insert([
+            'rute' => 'PINRANG - MAKASSAR',
+            'tanggal' => '2026-05-15',
+            'jam' => '09:00:00',
+            'unit' => 1,
+            'status' => 'arrived',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson(route('api.bookings.cancel'), [
+            'booking_id' => $bookingId,
+            'reason' => 'Cancel after arrival',
+        ])->assertOk()->assertJsonPath('booking_id', $bookingId);
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $bookingId,
+            'status' => 'canceled',
+        ]);
+    }
+
     public function test_cancel_departure_clears_assignment_meta(): void
     {
         $this->actingAsSuperAdmin();
